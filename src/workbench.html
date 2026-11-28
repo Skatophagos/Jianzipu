@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>減字拼字台 · Jianzi workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: lacquered qin face across the top as the main input; below it a three-part desk — the composed character, the parts, the running score (vertical, right to left). */
+:root {
+  --paper: #eceee7;
+  --panel: #f7f8f4;
+  --ink: #1d1b17;
+  --ink-soft: #5d5c55;
+  --rule: #cdd0c6;
+  --accent: #2b5877;          /* 石青 azurite */
+  --accent-wash: #dfe8ee;
+  --lacquer: #241a13;
+  --lacquer-hi: #3a2a1e;
+  --silk: #d9c89b;
+  --pearl: #eee9dd;
+  --mark: #8fd6e0;
+  --font-display: "LXGW WenKai TC", "Kaiti TC", "STKaiti", "BiauKai", "KaiTi", serif;
+  --font-body: "Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif CJK TC", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #13120f; --panel: #1b1a16; --ink: #ebe6d8; --ink-soft: #a6a293; --rule: #35332b;
+    --accent: #86b6d6; --accent-wash: #1f2c35; --lacquer: #2c2119; --lacquer-hi: #44332445;
+    --silk: #cdb983; --pearl: #f4f0e6; --mark: #9be2ea; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #13120f; --panel: #1b1a16; --ink: #ebe6d8; --ink-soft: #a6a293; --rule: #35332b;
+  --accent: #86b6d6; --accent-wash: #1f2c35; --lacquer: #2c2119; --lacquer-hi: #44332445;
+  --silk: #cdb983; --pearl: #f4f0e6; --mark: #9be2ea; color-scheme: dark;
+}
+@font-face { font-family: "JZP"; src: url("JianZiPu.ttf") format("truetype"); font-display: block; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  padding: 0 clamp(16px, 3vw, 40px) 40px;
+}
+h1, h2, h3, legend { font-family: var(--font-display); font-weight: 700; text-wrap: balance; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 32px; padding: 28px 0 14px; }
+.top h1 { margin: 0; font-size: clamp(30px, 4vw, 44px); letter-spacing: .12em; line-height: 1.1; }
+html[lang="en"] .top h1 { letter-spacing: .01em; }
+.toplinks { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.toplinks a { color: var(--accent); font-family: var(--font-display); font-size: 17px; text-decoration: none; border-bottom: 1px solid currentColor; padding: 6px 0; }
+.seg.lang button { font-family: var(--font-body); font-size: 14px; min-height: 36px; }
+.top .lede { margin: 6px 0 0; color: var(--ink-soft); max-width: 62ch; }
+.top-ctl { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; background: transparent; padding: 6px 14px; font-family: var(--font-display); font-size: 16px; }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--panel); }
+.field-inline { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-soft); }
+select { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 8px; }
+
+/* qin face */
+.qin-wrap { margin: 4px 0 18px; }
+#qin { width: 100%; height: auto; display: block; touch-action: manipulation; cursor: crosshair; }
+#qin .hui-label { font-family: var(--font-display); font-size: 13px; fill: var(--ink-soft); }
+#qin .edge-label { font-family: var(--font-display); font-size: 12px; fill: var(--ink-soft); }
+#qin .str-label { font-family: var(--font-display); font-size: 11px; fill: var(--pearl); opacity: .8; }
+.readout { margin: 4px 0 0; min-height: 1.6em; color: var(--ink-soft); font-size: 14px; text-align: center; }
+.readout b { color: var(--ink); font-weight: 600; }
+
+.desk { display: grid; grid-template-columns: minmax(290px, 1fr) minmax(320px, 1.15fr) minmax(250px, .85fr); gap: 18px; align-items: start; }
+@media (max-width: 1120px) { .desk { grid-template-columns: 1fr 1fr; } .score { grid-column: 1 / -1; } }
+@media (max-width: 740px) { .desk { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px 18px; min-width: 0; }
+.card h2 { margin: 0 0 10px; font-size: 20px; letter-spacing: .08em; }
+
+/* preview */
+.preview { display: flex; flex-direction: column; gap: 12px; }
+.tzg { position: relative; width: 240px; height: 240px; margin: 0 auto; border: 1.5px solid var(--accent); }
+.tzg::before, .tzg::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.tzg::before { background: linear-gradient(var(--accent), var(--accent)) center / 1px 100% no-repeat, linear-gradient(var(--accent), var(--accent)) center / 100% 1px no-repeat; opacity: .22; }
+.tzg canvas { position: absolute; inset: 0; }
+.reading { font-family: var(--font-display); font-size: 22px; line-height: 1.45; margin: 0; text-align: center; }
+.gloss { margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--ink-soft); }
+.gloss li { padding-left: 1.1em; text-indent: -1.1em; }
+.gloss li::before { content: "・"; }
+.slots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.slots li { text-align: center; font-size: 11px; color: var(--ink-soft); }
+.slots .box { height: 30px; border: 1px dashed var(--rule); border-radius: 4px; display: grid; place-items: center; font-family: var(--font-display); font-size: 16px; color: var(--ink); margin-bottom: 2px; }
+.slots li.on .box { border-style: solid; border-color: var(--accent); background: var(--accent-wash); }
+.sec-label { font-size: 12px; color: var(--ink-soft); letter-spacing: .06em; margin: 0 0 4px; }
+.codeline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.codeline code { font-family: var(--font-mono); font-size: 14px; background: var(--paper); border: 1px solid var(--rule); border-radius: 5px; padding: 3px 8px; }
+.btn { border: 1px solid var(--rule); background: var(--panel); border-radius: 6px; padding: 5px 12px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--panel); border-color: var(--accent); font-family: var(--font-display); font-size: 16px; padding: 6px 18px; }
+.btn.small { padding: 2px 9px; font-size: 13px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.pitch { display: grid; gap: 6px; }
+.prow { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 14px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--paper); }
+.prow .pname { font-family: var(--font-mono); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.prow .meta { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.prow .lbl { grid-column: 1 / -1; font-size: 12px; color: var(--ink-soft); }
+.jp { display: inline-flex; flex-direction: column; align-items: center; line-height: .6; font-family: var(--font-mono); font-size: 19px; }
+.jp .d { font-size: 13px; height: 7px; letter-spacing: -.1em; }
+.jp .n { line-height: 1.05; }
+.deg { font-family: var(--font-display); font-size: 17px; }
+details.uni { border-top: 1px solid var(--rule); padding-top: 8px; font-size: 13.5px; }
+details.uni summary { cursor: pointer; color: var(--ink-soft); }
+details.uni table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+details.uni td, details.uni th { border-bottom: 1px solid var(--rule); padding: 4px 6px; text-align: left; vertical-align: top; }
+details.uni th { font-weight: 600; font-size: 12px; color: var(--ink-soft); }
+.st { display: inline-block; font-size: 11.5px; padding: 0 6px; border-radius: 9px; border: 1px solid var(--rule); white-space: nowrap; }
+.st.cp { border-color: var(--accent); color: var(--accent); }
+.st.new { border-style: dashed; }
+.fine { font-size: 12px; color: var(--ink-soft); margin: 4px 0 0; }
+
+/* controls */
+.controls { display: flex; flex-direction: column; gap: 14px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { font-size: 16px; padding: 0; margin-bottom: 6px; letter-spacing: .06em; }
+legend small { font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--ink-soft); margin-left: 6px; letter-spacing: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 50px; padding: 4px 6px 3px; border: 1px solid var(--rule); border-radius: 7px; background: var(--paper); }
+.chip canvas { display: block; }
+.chip span { font-family: var(--font-display); font-size: 14px; line-height: 1.2; }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent); }
+.chip:disabled, .chips.off .chip { opacity: .4; cursor: not-allowed; }
+.grp-label { width: 100%; font-size: 12px; color: var(--ink-soft); margin: 4px 0 -2px; }
+.grid-btns { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.grid-btns button { border: 1px solid var(--rule); background: var(--paper); border-radius: 6px; padding: 4px 0; font-family: var(--font-display); font-size: 15px; }
+.grid-btns button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--panel); }
+.grid-btns.off button { opacity: .4; cursor: not-allowed; }
+.fen { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.fen input[type=range] { flex: 1; accent-color: var(--accent); }
+.fen output { font-family: var(--font-display); min-width: 3.5em; }
+.fen.off { opacity: .4; }
+.toggles { display: flex; gap: 6px; flex-wrap: wrap; }
+.free { border-top: 1px solid var(--rule); padding-top: 12px; }
+.free-row { display: flex; gap: 8px; align-items: center; }
+.free input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 14px; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
+.free canvas { flex: none; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
+
+/* score */
+.score { display: flex; flex-direction: column; gap: 10px; }
+.score-head { display: flex; align-items: baseline; gap: 10px; }
+.score-head h2 { margin: 0; }
+.tag { font-size: 12px; color: var(--ink-soft); border: 1px solid var(--rule); border-radius: 9px; padding: 0 8px; }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.scroll { writing-mode: vertical-rl; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px 8px; height: 392px; overflow-x: auto; overflow-y: hidden; padding: 8px; background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; }
+.cell { writing-mode: horizontal-tb; border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 0; width: 62px; height: 72px; position: relative; }
+.cell:hover { border-color: var(--rule); }
+.cell[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.cell.playing { background: var(--accent-wash); }
+.cell .ix { position: absolute; right: 3px; bottom: 1px; font-family: var(--font-mono); font-size: 9px; color: var(--ink-soft); opacity: .7; }
+.selinfo { margin: 0; font-size: 13.5px; color: var(--ink-soft); min-height: 1.5em; }
+.empty { writing-mode: horizontal-tb; color: var(--ink-soft); font-size: 13px; padding: 6px; }
+
+footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--ink-soft); max-width: 110ch; }
+footer p { margin: 4px 0; }
+footer a { color: var(--accent); }
+html[lang="en"] .l-zh, html:not([lang="en"]) .l-en { display: none !important; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 6px 14px; border-radius: 6px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: .94; }
+.loading { text-align: center; color: var(--ink-soft); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1 data-t="h1">減字拼字台</h1>
+    <p class="lede" data-t="lede"></p>
+  </div>
+  <div class="top-ctl">
+    <div class="toplinks"><a href="youlan.html" id="toYl" data-t="toYl">幽蘭試轉 →</a></div>
+    <div class="seg lang" role="group" aria-label="Language / 語言"><button type="button" id="lZh" aria-pressed="true">中文</button><button type="button" id="lEn" aria-pressed="false">EN</button></div>
+    <div class="seg" role="group" data-ta="aria-label:modeLabel" id="modeSeg">
+      <button type="button" data-mode="san" aria-pressed="false" data-t="mSan">散音</button>
+      <button type="button" data-mode="an" aria-pressed="true" data-t="mAn">按音</button>
+      <button type="button" data-mode="fan" aria-pressed="false" data-t="mFan">泛音</button>
+    </div>
+    <label class="field-inline" for="tuning"><span data-t="tuning">定弦</span>
+      <select id="tuning">
+        <option value="zheng" data-t="tZheng">正調（1＝F）</option>
+        <option value="zhengD" data-t="tZhengD">正調・一弦定 D（1＝G）</option>
+        <option value="manjiao" data-t="tMan">慢角調・慢三弦（1＝C）</option>
+        <option value="ruibin" data-t="tRui">蕤賓調・緊五弦（1＝♭B）</option>
+      </select>
+    </label>
+  </div>
+</header>
+
+<section class="qin-wrap" data-ta="aria-label:qinLabel">
+  <svg id="qin" viewBox="0 0 1000 222" role="img" data-ta="aria-label:qinSvg"></svg>
+  <p class="readout" id="readout"></p>
+</section>
+
+<main class="desk">
+  <section class="card preview" data-ta="aria-label:prevLabel">
+    <div class="tzg"><canvas id="big" width="240" height="240" data-ta="aria-label:bigLabel"></canvas></div>
+    <p class="loading" id="loading" data-t="loading">字型載入中…</p>
+    <p class="reading" id="reading"></p>
+    <ul class="gloss" id="gloss"></ul>
+    <div>
+      <p class="sec-label" data-t="slotsLabel"></p>
+      <ol class="slots" id="slots"></ol>
+    </div>
+    <div>
+      <p class="sec-label" data-t="codeLabel"></p>
+      <div class="codeline"><code id="code"></code><button type="button" class="btn small" id="copyCode" data-t="copy">複製</button></div>
+    </div>
+    <div>
+      <p class="sec-label" data-t="pitch"></p>
+      <div class="pitch" id="pitch"></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn primary" id="play" data-t="play">試聽</button>
+      <button type="button" class="btn" id="add" data-t="add">加入譜列</button>
+      <button type="button" class="btn" id="replace" disabled data-t="replace">替換所選</button>
+    </div>
+    <details class="uni" id="uniBox">
+      <summary data-t="uniSum"></summary>
+      <table><thead><tr><th data-t="uniPart"></th><th data-t="uniLetter"></th><th>IRG N2728</th></tr></thead><tbody id="uniBody"></tbody></table>
+      <p class="fine" data-t="uniFine"></p>
+    </details>
+  </section>
+
+  <section class="card controls" data-ta="aria-label:partsLabel">
+    <fieldset>
+      <legend><span data-t="lgFinger"></span><small data-t="lgFingerS"></small></legend>
+      <div class="chips" id="fingers"></div>
+    </fieldset>
+    <fieldset>
+      <legend><span data-t="lgHui"></span><small data-t="lgHuiS"></small></legend>
+      <div class="grid-btns" id="huiBtns"></div>
+      <div class="fen" id="fenRow">
+        <label for="fen" data-t="fen">分</label>
+        <input type="range" id="fen" min="0" max="9" step="1" value="0">
+        <output id="fenOut" for="fen">〇分</output>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend data-t="lgRight"></legend>
+      <div class="chips" id="rights"></div>
+    </fieldset>
+    <fieldset>
+      <legend><span data-t="lgStr"></span><small id="strHint"></small></legend>
+      <div class="grid-btns" id="strBtns"></div>
+    </fieldset>
+    <fieldset>
+      <legend><span data-t="lgMods"></span><small data-t="lgModsS"></small></legend>
+      <div class="toggles chips" id="mods"></div>
+    </fieldset>
+    <fieldset>
+      <legend><span data-t="lgMarks"></span><small data-t="lgMarksS"></small></legend>
+      <div class="chips" id="marks"></div>
+      <p class="fine" data-t="marksFine"></p>
+    </fieldset>
+    <div class="free">
+      <label class="sec-label" for="free" data-t="freeLabel"></label>
+      <div class="free-row">
+        <input id="free" type="text" autocomplete="off" spellcheck="false" placeholder="s9/k3">
+        <canvas id="freeGlyph" width="56" height="56" data-ta="aria-label:freePrev"></canvas>
+        <button type="button" class="btn" id="addFree" data-t="addFree">加入</button>
+      </div>
+      <p class="fine" id="freeNote"></p>
+    </div>
+  </section>
+
+  <section class="card score" data-ta="aria-label:scoreLabel">
+    <div class="score-head"><h2 data-t="scoreH"></h2><span class="tag" id="scoreTag"></span></div>
+    <div class="tools">
+      <button type="button" class="btn small" id="playAll" data-t="playAll"></button>
+      <button type="button" class="btn small" id="stop" data-t="stop"></button>
+      <button type="button" class="btn small" id="del" disabled data-t="del"></button>
+      <button type="button" class="btn small" id="clear" data-t="clear"></button>
+    </div>
+    <div class="scroll" id="score" role="list" data-ta="aria-label:scrollLabel"></div>
+    <p class="selinfo" id="selInfo"></p>
+    <div class="tools">
+      <button type="button" class="btn small" id="copyAll" data-t="copyAll"></button>
+      <button type="button" class="btn small" id="copyRead" data-t="copyRead"></button>
+    </div>
+    <p class="fine" data-t="scoreFine"></p>
+  </section>
+</main>
+
+<footer>
+  <div class="l-zh">
+  <p>減字字形：<a href="https://jianzipufont.com">JianZiPu</a> 字型 v3.301，© 2021–2026 Nancy Yi Liang, Nellodee LLC，依 <a href="OFL.txt">SIL Open Font License 1.1</a> 使用；部分字形源自全字庫正楷體（© 2023 中華民國數位發展部，政府資料開放授權條款 1.0）。</p>
+  <p>碼位對照：IRG N2728《Supplementary information on encoding Jianzi Musical Notation and format controls》（2024）；擘、托二字在清代部分琴譜中釋義互換，見 WG2 N5074。音高以一弦＝C2 為參考，按音依弦長比例、泛音依分音列計算，未計弦的剛性。</p>
+  <p>第二版：加英文介面，並附《碣石調幽蘭》文字譜轉寫減字的測試頁。</p>
+  </div>
+  <div class="l-en">
+  <p>Jianzi glyphs: the <a href="https://jianzipufont.com">JianZiPu</a> font v3.301, © 2021–2026 Nancy Yi Liang, Nellodee LLC, used under the <a href="OFL.txt">SIL Open Font License 1.1</a>; some glyphs derive from TW-Kai (© 2023 Ministry of Digital Affairs, Taiwan; Open Government Data License 1.0).</p>
+  <p>Code points: IRG N2728, Supplementary information on encoding Jianzi Musical Notation and format controls (2024); on the swapped meanings of bò and tuō in some Qing handbooks, see WG2 N5074. Pitches take string 1 = C2; stopped notes follow string-length ratios and harmonics the harmonic series; string stiffness is ignored.</p>
+  <p>Second version: an English interface, and a test page that turns the Tang longhand tablature of Jieshi diao Youlan into jianzi.</p>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+const NUM = ['〇','一','二','三','四','五','六','七','八','九','十','十一','十二','十三'];
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } } };
+let LANG = (() => { let q = null; try { q = new URLSearchParams(location.search).get('lang'); } catch (e) { /* no query */ } if (q === 'en' || q === 'zh') return q; const v = store.get('jzp-lang'); if (v === 'en' || v === 'zh') return v; return /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; })();
+const EN = () => LANG === 'en';
+const L2 = (zh, en) => EN() ? en : zh;
+const N = (n) => EN() ? String(n) : NUM[n];
+const UI = {
+  h1: ['減字拼字台', 'Jianzi workbench'],
+  lede: ['在琴面上點弦與徽位，再選左手指與右手指法，拼出一個減字。字形由 JianZiPu 字型按部件疊排，音高依徽位比例算出，可以試聽，也可以排成一列譜字。', 'Click a string and a hui on the qin, then choose the left-hand finger and the right-hand stroke to compose one jianzi. The JianZiPu font stacks the parts; the pitch is worked out from the hui proportions, so you can listen to it, and you can line characters up into a score.'],
+  toYl: ['幽蘭試轉 →', 'Youlan test →'], modeLabel: ['發聲方式', 'How the note sounds'],
+  mSan: ['散音', 'Open'], mAn: ['按音', 'Stopped'], mFan: ['泛音', 'Harmonic'], tuning: ['定弦', 'Tuning'],
+  tZheng: ['正調（1＝F）', 'Zhèngdiào (1 = F)'], tZhengD: ['正調・一弦定 D（1＝G）', 'Zhèngdiào, string 1 on D (1 = G)'],
+  tMan: ['慢角調・慢三弦（1＝C）', 'Mànjiǎo, string 3 lowered (1 = C)'], tRui: ['蕤賓調・緊五弦（1＝♭B）', 'Ruíbīn, string 5 raised (1 = B♭)'],
+  qinLabel: ['琴面：點擊選弦與徽位', 'Qin face: click to choose string and hui'], qinSvg: ['七弦琴面，右為岳山，左為龍齦，下緣為十三徽', 'Seven-string qin face: bridge on the right, nut on the left, the thirteen hui along the lower edge'],
+  prevLabel: ['目前的減字', 'Current character'], bigLabel: ['減字字形', 'Jianzi glyph'], loading: ['字型載入中…', 'Loading the font…'],
+  slotsLabel: ['字型槽位（JianZiPu 的疊排順序）', 'Font slots (the JianZiPu stacking order)'], codeLabel: ['輸入碼（貼到裝了 JianZiPu 字型的文件即成字）', 'Code (paste into a document set in the JianZiPu font to get the character)'],
+  copy: ['複製', 'Copy'], pitch: ['音高', 'Pitch'], play: ['試聽', 'Play'], add: ['加入譜列', 'Add to sequence'], replace: ['替換所選', 'Replace selected'],
+  uniSum: ['這個字的部件在 Unicode 提案裡怎麼處理', 'How the Unicode proposal treats this character’s parts'], uniPart: ['部件', 'Part'], uniLetter: ['字母', 'Letter'],
+  uniFine: ['據 IRG N2728（2024-10-11）附錄摘錄。該文件把 439 個指法字母分成：276 個對應現有 CJK 統一漢字、7 個入擴展 J、9 個作未來漢字、6 個作部件、119 個作減字專用字母；整字仍以字母加格式控制符組成。此表為摘錄，未逐條對過原表。', 'Excerpted from the appendix of IRG N2728 (2024-10-11). That document sorts 439 fingering letters into 276 mapped to existing CJK unified ideographs, 7 for Extension J, 9 as future ideographs, 6 as components and 119 as letters used only in jianzi; whole characters are still built from letters plus format controls. This table is an excerpt and has not been checked line by line against the original.'],
+  partsLabel: ['部件', 'Parts'], lgFinger: ['左手指', 'Left-hand finger'], lgFingerS: ['散音時不用', 'not used for open strings'],
+  lgHui: ['徽位', 'Hui'], lgHuiS: ['也可直接點琴面', 'or click the qin'], fen: ['分', 'Fen'], lgRight: ['右手指法', 'Right-hand stroke'], lgStr: ['弦', 'String'],
+  lgMods: ['綽・注・急', 'Chuò · zhù · jí'], lgModsS: ['寫在徽位與右手之間', 'written between the hui and the right hand'],
+  lgMarks: ['走音與附記', 'Slides and marks'], lgMarksS: ['另起一字，直接加入譜列', 'a separate character, added straight to the sequence'],
+  marksFine: ['「上」「下」用上方選定的徽位。', 'Shàng and xià use the hui selected above.'],
+  freeLabel: ['直接輸入（拉丁碼或漢字，例：s7.6k5、名七勾五、C03|s6,5；可貼一串，以空格分開）', 'Type directly (a Latin code such as s7.6k5 or C03|s6,5; paste several separated by spaces)'],
+  freePrev: ['輸入預覽', 'Preview'], addFree: ['加入', 'Add'],
+  scoreLabel: ['譜列', 'Sequence'], scoreH: ['譜列', 'Sequence'], playAll: ['播放譜列', 'Play sequence'], stop: ['停止', 'Stop'], del: ['刪除所選', 'Delete selected'], clear: ['清空', 'Clear'],
+  scrollLabel: ['譜字，直行，自右而左', 'Characters in columns, right to left'], copyAll: ['複製全部輸入碼', 'Copy all codes'], copyRead: ['複製釋文', 'Copy readings'],
+  scoreFine: ['直行自右而左。點一個字可載回上方修改；試聽只是示意：撥弦音色為合成，進、退的音程按全音估計。', 'Columns run right to left. Click a character to load it back for editing. Playback is only a sketch: the plucked tone is synthesised, and jìn and tuì are taken as whole tones.'],
+};
+const t = (k) => { const v = UI[k]; return v ? v[EN() ? 1 : 0] : k; };
+function applyStatic() {
+  document.documentElement.lang = EN() ? 'en' : 'zh-Hant';
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
+  document.querySelectorAll('[data-ta]').forEach(e => { const [a, k] = e.dataset.ta.split(':'); e.setAttribute(a, t(k)); });
+  const yl = document.getElementById('toYl'); if (yl) yl.href = (document.body.dataset.yl || 'youlan.html') + (EN() ? '?lang=en' : '');
+  document.getElementById('lZh').setAttribute('aria-pressed', String(!EN()));
+  document.getElementById('lEn').setAttribute('aria-pressed', String(EN()));
+}
+const $ = (id) => document.getElementById(id);
+
+/* ---------- data ---------- */
+const FINGERS = [
+  { id: 'v', name: '大指', en: 'Thumb', zh: '大', gloss: '大指按弦，用甲肉相半處或骨節處', gloss_en: 'The thumb stops the string, at the edge between nail and flesh or with the joint', uni: ['大', 'U+5927', 'cp'] },
+  { id: 'f', name: '食指', en: 'Index', zh: '食', gloss: '食指按弦，泛音多用', gloss_en: 'The index finger stops the string; used mostly for harmonics', uni: ['亻', 'U+4EBB', 'cp'] },
+  { id: 'd', name: '中指', en: 'Middle', zh: '中', gloss: '中指按弦', gloss_en: 'The middle finger stops the string', uni: ['中', 'U+4E2D', 'cp'] },
+  { id: 's', name: '名指', en: 'Ring', zh: '名', gloss: '名指按弦', gloss_en: 'The ring finger stops the string', uni: ['夕', 'U+5915', 'cp'] },
+  { id: 'x', name: '跪指', en: 'Kneeling', zh: '跪', gloss: '名指跪屈，以指節按弦', gloss_en: 'The ring finger bent (“kneeling”), stopping with its joint', uni: ['—', 'U+20BC1（擴展 B）', 'cp'] },
+];
+const RIGHTS = [
+  { id: 'n', zh: '擘', grp: '右手八法', gloss: '大指向內彈入', py: 'bò', gloss_en: 'The thumb plucks inward', note_en: 'Some Qing handbooks swap the meanings of bò and tuō', uni: ['尸', 'U+5C38', 'cp'], note: '清代部分琴譜中「擘」「托」釋義互換' },
+  { id: 'h', zh: '托', grp: '右手八法', gloss: '大指向外托出', py: 'tuō', gloss_en: 'The thumb plucks outward', note_en: 'Some Qing handbooks swap the meanings of bò and tuō', uni: ['乇', 'U+4E47', 'cp'], note: '清代部分琴譜中「擘」「托」釋義互換' },
+  { id: 'j', zh: '抹', grp: '右手八法', gloss: '食指向內抹入', py: 'mǒ', gloss_en: 'The index plucks inward', uni: ['木', 'U+6728', 'cp'] },
+  { id: 'u', zh: '挑', grp: '右手八法', gloss: '食指向外挑出', py: 'tiāo', gloss_en: 'The index plucks outward', uni: ['乚', 'U+4E5A', 'cp'] },
+  { id: 'k', zh: '勾', grp: '右手八法', gloss: '中指向內勾入', py: 'gōu', gloss_en: 'The middle finger plucks inward', uni: ['勹', 'U+52F9', 'cp'] },
+  { id: 'i', zh: '剔', grp: '右手八法', gloss: '中指向外剔出', py: 'tī', gloss_en: 'The middle finger plucks outward', uni: ['—', '無現成碼位，屬擬新增字母', 'new'] },
+  { id: 'l', zh: '打', grp: '右手八法', gloss: '名指向內打入', py: 'dǎ', gloss_en: 'The ring finger plucks inward', uni: ['丁', 'U+4E01', 'cp'] },
+  { id: 'o', zh: '摘', grp: '右手八法', gloss: '名指向外摘出', py: 'zhāi', gloss_en: 'The ring finger plucks outward', uni: ['—', '無現成碼位，屬擬新增字母', 'new'] },
+  { id: 'lun', zh: '輪', grp: '複合', gloss: '名、中、食三指依次向外彈出，一弦三聲', py: 'lún', gloss_en: 'Ring, middle and index pluck outward in turn: three sounds on one string', uni: ['侖', 'U+4F96', 'cp'], sounds: 3 },
+  { id: 'bl', zh: '半輪', grp: '複合', gloss: '二指依次向外彈出，一弦二聲', py: 'bàn lún', gloss_en: 'Two fingers pluck outward in turn: two sounds on one string', uni: ['—', '摘錄未見', 'na'], sounds: 2 },
+  { id: 'ju', zh: '抹挑', grp: '複合', gloss: '先抹後挑，一弦二聲', py: 'mǒ-tiāo', gloss_en: 'Mǒ then tiāo: two sounds on one string', uni: ['木＋乚', '兩字母合寫', 'cp'], sounds: 2 },
+  { id: 'ki', zh: '勾剔', grp: '複合', gloss: '先勾後剔，一弦二聲', py: 'gōu-tī', gloss_en: 'Gōu then tī: two sounds on one string', uni: ['勹＋剔', '剔無現成碼位', 'new'], sounds: 2 },
+  { id: 'lo', zh: '打摘', grp: '複合', gloss: '先打後摘，一弦二聲', py: 'dǎ-zhāi', gloss_en: 'Dǎ then zhāi: two sounds on one string', uni: ['丁＋摘', '摘無現成碼位', 'new'], sounds: 2 },
+  { id: 'qf', zh: '全扶', grp: '複合', gloss: '食、中二指相逐拂過兩弦，名指隨即止住前弦（唐譜用法）', py: 'quán fú', gloss_en: 'Index and middle in turn sweep across two strings; the ring finger then stops the first (Tang usage)', uni: ['—', '摘錄未見', 'na'], multi: true, max: 2 },
+  { id: 'bf', zh: '半扶', grp: '複合', gloss: '食指急拂兩弦，中指隨即止住前弦（唐譜用法）', py: 'bàn fú', gloss_en: 'The index quickly sweeps across two strings; the middle finger then stops the first (Tang usage)', uni: ['—', '摘錄未見', 'na'], multi: true, max: 2 },
+  { id: 'suo', zh: '璅', grp: '複合', gloss: '一弦連作三聲（抹、挑、抹）', py: 'suǒ', gloss_en: 'Three sounds on one string (mǒ, tiāo, mǒ)', uni: ['—', '摘錄未見', 'na'], sounds: 3 },
+  { id: 'U', zh: '歷', grp: '複合', gloss: '食指連挑兩弦以上（可多選弦）', py: 'lì', gloss_en: 'The index plucks outward across two or more strings (choose several)', uni: ['厂', 'U+5382', 'cp'], multi: true },
+  { id: 'c', zh: '掐起', grp: '左手發聲', gloss: '按定不動，大指掐弦起音，右手不彈', py: 'qiā qǐ', gloss_en: 'Keep the stop; the thumb plucks the string as it lifts off; no right-hand stroke', uni: ['掐＋巳', 'U+2B735、U+5DF3', 'cp'], noString: true },
+  { id: 'V', zh: '罨', grp: '左手發聲', gloss: '左指擊弦發聲，右手不彈', py: 'yǎn', gloss_en: 'A left finger strikes the string to sound it; no right-hand stroke', uni: ['电', 'U+7535', 'cp'] },
+];
+const RMAP = Object.fromEntries(RIGHTS.map(r => [r.id, r]));
+const FMAP = Object.fromEntries(FINGERS.map(f => [f.id, f]));
+const MODS = [
+  { id: 'chuo', ch: '/', zh: '綽', py: 'chuò', gloss_en: 'Slide up into the note from below', gloss: '自本音下方上滑入音', uni: ['卜', 'U+535C', 'cp'] },
+  { id: 'zhu', ch: '\\', zh: '注', py: 'zhù', gloss_en: 'Slide down into the note from above', gloss: '自本音上方下滑入音', uni: ['氵', 'U+6C35', 'cp'] },
+  { id: 'ji', ch: '>', zh: '急', py: 'jí', gloss_en: 'Quickly', gloss: '急速', uni: ['—', '摘錄未見', 'na'] },
+];
+const MARKS = [
+  { key: 'shang', zh: '上', py: 'shàng', gloss_en: 'Slide up to the given hui; the pitch rises', pos: true, gloss: '按弦上行至所示徽位，音升高' },
+  { key: 'xia', zh: '下', py: 'xià', gloss_en: 'Slide down to the given hui; the pitch falls', pos: true, gloss: '按弦下行至所示徽位，音降低' },
+  { key: 'jin', zh: '進', py: 'jìn', gloss_en: 'Step up one position', gloss: '向上進一音位' },
+  { key: 'tui', zh: '退', py: 'tuì', gloss_en: 'Step down one position', gloss: '向下退一音位' },
+  { key: 'fu4', zh: '復', py: 'fù', gloss_en: 'Return to the original position', gloss: '回到原音位' },
+  { key: 'yin', zh: '吟', py: 'yín', gloss_en: 'A small vibrato on the stopped note', gloss: '左指在音位上細微搖動' },
+  { key: 'nao', zh: '猱', py: 'náo', gloss_en: 'A wider vibrato than yín', gloss: '幅度較吟為大的搖動' },
+  { key: 'zhuang', zh: '撞', py: 'zhuàng', gloss_en: 'Touch the next position up quickly and come back', gloss: '急上一音位即回' },
+  { key: 'yinghe', zh: '應合', py: 'yìng hé', gloss_en: 'After a slide, answer the note on another string', gloss: '走音之後與他弦音相應' },
+  { key: 'daiqi', zh: '帶起', py: 'dài qǐ', gloss_en: 'The left finger lifts off outward, plucking the string', gloss: '左指按弦向外帶起發聲' },
+  { key: 'shaoxi', zh: '少息', py: 'shǎo xī', gloss_en: 'A short pause', gloss: '稍停' },
+];
+const MKMAP = Object.fromEntries(MARKS.map(m => [m.key, m]));
+const TUNINGS = {
+  zheng:   { name: '正調',   semis: [0, 2, 5, 7, 9, 12, 14], gong: 5 },
+  zhengD:  { name: '正調（一弦 D）', semis: [0, 2, 5, 7, 9, 12, 14], gong: 7, base: 2 },
+  manjiao: { name: '慢角調', semis: [0, 2, 4, 7, 9, 12, 14], gong: 0 },
+  ruibin:  { name: '蕤賓調', semis: [0, 2, 5, 7, 10, 12, 14], gong: 10 },
+};
+const BASE = 65.406; // 一弦 C2
+const HUI = [1/8, 1/6, 1/5, 1/4, 1/3, 2/5, 1/2, 3/5, 2/3, 3/4, 4/5, 5/6, 7/8];
+const HUI_FR = [[1,8],[1,6],[1,5],[1,4],[1,3],[2,5],[1,2],[3,5],[2,3],[3,4],[4,5],[5,6],[7,8]];
+const INTERVAL = { '8/1': '三個八度', '6/1': '兩個八度＋純五度', '5/1': '兩個八度＋大三度', '4/1': '兩個八度', '3/1': '八度＋純五度',
+  '5/2': '八度＋大三度', '2/1': '八度', '5/3': '大六度', '3/2': '純五度', '4/3': '純四度', '5/4': '大三度', '6/5': '小三度', '8/7': '七限全音', '1/1': '散音' };
+const HARM = { 2: '八度', 3: '八度＋純五度', 4: '兩個八度', 5: '兩個八度＋大三度', 6: '兩個八度＋純五度', 8: '三個八度' };
+const INTERVAL_EN = { '8/1': 'three octaves', '6/1': 'two octaves and a fifth', '5/1': 'two octaves and a major third', '4/1': 'two octaves', '3/1': 'an octave and a fifth',
+  '5/2': 'an octave and a major third', '2/1': 'an octave', '5/3': 'a major sixth', '3/2': 'a fifth', '4/3': 'a fourth', '5/4': 'a major third', '6/5': 'a minor third', '8/7': 'a septimal whole tone', '1/1': 'open string' };
+const HARM_EN = { 2: 'an octave', 3: 'an octave and a fifth', 4: 'two octaves', 5: 'two octaves and a major third', 6: 'two octaves and a fifth', 8: 'three octaves' };
+const DEG_EN = { '宮': 'gōng', '商': 'shāng', '角': 'jué', '清角': 'qīng jué', '變徵': 'biàn zhǐ', '徵': 'zhǐ', '羽': 'yǔ', '閏': 'rùn', '變宮': 'biàn gōng' };
+const GRP_EN = { '右手八法': 'Eight basic strokes', '複合': 'Compound strokes', '左手發聲': 'Left-hand sounds' };
+const UNI_EN = { '無現成碼位，屬擬新增字母': 'No code point yet; proposed as a new letter', '摘錄未見': 'Not in the excerpt', '兩字母合寫': 'Two letters combined',
+  '剔無現成碼位': 'tī has no code point yet', '摘無現成碼位': 'zhāi has no code point yet', 'U+20BC1（擴展 B）': 'U+20BC1 (Extension B)', 'U+2B735、U+5DF3': 'U+2B735, U+5DF3',
+  '一至十用現成漢字；十一至十三摘錄中屬擬新增': 'One to ten use existing CJK ideographs; eleven to thirteen are proposed in the excerpt', '現成漢字': 'Existing CJK ideographs' };
+const uniTx = (x) => EN() && UNI_EN[x] ? UNI_EN[x] : x;
+const NOTE = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const JP = { 0: ['1','宮'], 1: ['♯1',''], 2: ['2','商'], 3: ['♯2',''], 4: ['3','角'], 5: ['4','清角'], 6: ['♯4','變徵'], 7: ['5','徵'], 8: ['♯5',''], 9: ['6','羽'], 10: ['♭7','閏'], 11: ['7','變宮'] };
+
+/* ---------- state ---------- */
+const defaultSt = () => ({ mode: 'an', finger: 's', hui: 7, fen: 6, wai: false, right: 'k', strings: [5], mods: { chuo: false, zhu: false, ji: false } });
+const clone = (o) => JSON.parse(JSON.stringify(o));
+let st = defaultSt();
+let tuning = 'zheng';
+let score = [];
+let sel = -1;
+let isExample = true;
+let fontReady = false;
+
+const EXAMPLE = [
+  { t: 'note', st: { mode: 'san', finger: 's', hui: 7, fen: 0, wai: false, right: 'k', strings: [3], mods: { chuo: false, zhu: false, ji: false } } },
+  { t: 'note', st: { mode: 'an', finger: 'v', hui: 9, fen: 0, wai: false, right: 'k', strings: [4], mods: { chuo: false, zhu: false, ji: false } } },
+  { t: 'note', st: { mode: 'an', finger: 's', hui: 9, fen: 0, wai: false, right: 'k', strings: [3], mods: { chuo: true, zhu: false, ji: false } } },
+  { t: 'mark', key: 'shang', hui: 7, fen: 9 },
+  { t: 'mark', key: 'yin' },
+  { t: 'note', st: { mode: 'an', finger: 'd', hui: 10, fen: 0, wai: false, right: 'u', strings: [7], mods: { chuo: false, zhu: false, ji: false } } },
+  { t: 'note', st: { mode: 'an', finger: 's', hui: 7, fen: 6, wai: false, right: 'k', strings: [5], mods: { chuo: false, zhu: false, ji: false } } },
+  { t: 'note', st: { mode: 'an', finger: 's', hui: 9, fen: 0, wai: false, right: 'lun', strings: [6], mods: { chuo: false, zhu: false, ji: false } } },
+  { t: 'mark', key: 'shaoxi' },
+  { t: 'note', st: { mode: 'fan', finger: 's', hui: 9, fen: 0, wai: false, right: 'k', strings: [5], mods: { chuo: false, zhu: false, ji: false } } },
+  { t: 'note', st: { mode: 'fan', finger: 's', hui: 7, fen: 0, wai: false, right: 'j', strings: [6], mods: { chuo: false, zhu: false, ji: false } } },
+  { t: 'note', st: { mode: 'san', finger: 's', hui: 7, fen: 0, wai: false, right: 'U', strings: [7, 6], mods: { chuo: false, zhu: false, ji: false } } },
+];
+
+/* ---------- codes & readings ---------- */
+function huiDigits(h, f) { return String(h) + (f ? String(f) : ''); }
+function posText(s) { if (EN()) return s.wai ? 'beyond hui 13' : 'hui ' + s.hui + (s.fen ? '.' + s.fen : ''); return s.wai ? '十三徽外' : NUM[s.hui] + '徽' + (s.fen ? NUM[s.fen] + '分' : ''); }
+function codeOf(s) {
+  const R = RMAP[s.right];
+  let c = s.mode === 'fan' ? 'fy' : '';
+  if (s.mode === 'san') c += '0';
+  else c += s.finger + (s.wai ? '13+' : (s.hui + (s.fen && s.mode === 'an' ? '.' + s.fen : '')));
+  if (s.mods.ji) c += '>';
+  if (s.mods.chuo) c += '/';
+  if (s.mods.zhu) c += '\\';
+  c += R.id;
+  if (!R.noString) c += s.strings.join('');
+  return c;
+}
+function readingOf(s) {
+  const R = RMAP[s.right];
+  if (EN()) {
+    const F = FMAP[s.finger];
+    const head = s.mode === 'san' ? 'Open string' : s.mode === 'fan' ? `${F.en} harmonic at hui ${s.hui}` : `${F.en} stops ${posText(s)}`;
+    const ms = []; if (s.mods.chuo) ms.push('chuò'); if (s.mods.zhu) ms.push('zhù'); if (s.mods.ji) ms.push('jí');
+    const strs = s.strings.length === 1 ? 'string ' + s.strings[0] : 'strings ' + s.strings.join(', ');
+    const tail = R.id === 'c' ? 'the thumb plucks off (qiā qǐ)' : R.id === 'V' ? `yǎn on ${strs}` : `${R.py} on ${strs}`;
+    return head + (ms.length ? ', ' + ms.join(', ') : '') + ', ' + tail + '.';
+  }
+  const strTxt = s.strings.map(n => NUM[n]).join('');
+  let head;
+  if (s.mode === 'san') head = '散音';
+  else {
+    const f = FMAP[s.finger].name;
+    const p = s.mode === 'fan' ? NUM[s.hui] + '徽' : posText(s);
+    head = s.mode === 'fan' ? `${f}泛${p}` : `${f}按${p}`;
+  }
+  const mods = [];
+  if (s.mods.chuo) mods.push('綽入');
+  if (s.mods.zhu) mods.push('注入');
+  if (s.mods.ji) mods.push('急');
+  let tail;
+  if (R.id === 'c') tail = '大指掐起';
+  else if (R.id === 'V') tail = `罨${strTxt}弦`;
+  else tail = `${R.zh}${strTxt}弦`;
+  return head + (mods.length ? '，' + mods.join('、') : '') + '，' + tail + '。';
+}
+function markCode(m) { return MKMAP[m.key].pos ? m.key + huiDigits(m.hui, m.fen) : m.key; }
+function markReading(m) {
+  const M = MKMAP[m.key];
+  if (EN()) return M.pos ? `${M.py}: to hui ${m.hui}${m.fen ? '.' + m.fen : ''}.` : `${M.py}.`;
+  if (M.pos) return `${M.zh}至${NUM[m.hui]}徽${m.fen ? NUM[m.fen] + '分' : ''}。`;
+  return M.zh + '。';
+}
+function itemCode(it) { return it.t === 'note' ? codeOf(it.st) : it.t === 'mark' ? markCode(it) : it.code; }
+function itemReading(it) { return it.t === 'note' ? readingOf(it.st) : it.t === 'mark' ? markReading(it) : L2(`（${it.code}）`, `(${it.code})`); }
+
+/* parse a standard Latin code back into parts; anything else stays raw */
+const RIGHT_IDS = ['banlun', 'lun', 'bl', 'bf', 'qf', 'suo', 'ju', 'ki', 'lo', 'U', 'c', 'V', 'k', 'i', 'o', 'u', 'j', 'h', 'n', 'l'];
+function parseCode(code) {
+  let s = code.trim();
+  if (!s || /\s/.test(s)) return null;
+  const out = { mode: 'an', finger: 's', hui: 7, fen: 0, wai: false, right: null, strings: [], mods: { chuo: false, zhu: false, ji: false } };
+  let m;
+  if (s.startsWith('fanyin')) { out.mode = 'fan'; s = s.slice(6); }
+  else if (s.startsWith('fy')) { out.mode = 'fan'; s = s.slice(2); }
+  if (s[0] === '0') { if (out.mode === 'fan') return null; out.mode = 'san'; s = s.slice(1); }
+  else {
+    m = s.match(/^(da|[sdfvx])/); if (!m) return null;
+    out.finger = m[1] === 'da' ? 'v' : m[1]; s = s.slice(m[1].length);
+    m = s.match(/^(13\+|1[0-3]|[1-9])(?:\.(\d))?/); if (!m) return null;
+    if (m[1] === '13+') { out.wai = true; out.hui = 13; } else { out.hui = +m[1]; out.fen = m[2] ? +m[2] : 0; }
+    if (out.hui === 13) out.fen = 0;
+    s = s.slice(m[0].length);
+  }
+  while (/^[>\/\\]/.test(s)) { const ch = s[0]; if (ch === '>') out.mods.ji = true; if (ch === '/') out.mods.chuo = true; if (ch === '\\') out.mods.zhu = true; s = s.slice(1); }
+  if (out.mods.chuo && out.mods.zhu) return null;
+  const r = RIGHT_IDS.find(id => s.startsWith(id)); if (!r) return null;
+  out.right = r === 'banlun' ? 'bl' : r; s = s.slice(r.length);
+  const R = RMAP[out.right];
+  if (R.noString) { if (s) return null; out.strings = [st.strings[0] || 5]; return out; }
+  if (!/^[1-7]+$/.test(s)) return null;
+  const arr = [...s].map(Number);
+  if (!R.multi && arr.length !== 1) return null;
+  if (R.multi && (arr.length > (R.max || 3) || new Set(arr).size !== arr.length)) return null;
+  if (out.mode === 'fan' && (out.wai || out.fen)) return null;
+  out.strings = arr;
+  return out;
+}
+
+/* ---------- pitch ---------- */
+function posOf(h, f, wai) {
+  if (wai) return (HUI[12] + 1) / 2;
+  const p = HUI[h - 1]; if (!f) return p;
+  const q = h < 13 ? HUI[h] : 1;
+  return p + (q - p) * f / 10;
+}
+function openFreq(sNum) { const T = TUNINGS[tuning]; return BASE * Math.pow(2, ((T.base || 0) + T.semis[sNum - 1]) / 12); }
+function pitchesOf(s) {
+  return s.strings.map(n => {
+    const open = openFreq(n);
+    if (s.mode === 'san') return { n, f: open, ratio: '1/1', kind: 'san' };
+    if (s.mode === 'fan') { const q = HUI_FR[s.hui - 1][1]; return { n, f: open * q, harmonic: q, kind: 'fan' }; }
+    const pos = posOf(s.hui, s.fen, s.wai);
+    let ratio;
+    if (!s.fen && !s.wai) { const [p, q] = HUI_FR[s.hui - 1]; ratio = `${q}/${p}`; }
+    else ratio = (1 / pos).toFixed(3);
+    return { n, f: open / pos, ratio, kind: 'an', approx: s.wai };
+  });
+}
+function describeFreq(f) {
+  const midiF = 69 + 12 * Math.log2(f / 440);
+  const n = Math.round(midiF);
+  const cents = Math.round((midiF - n) * 100);
+  const name = NOTE[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+  const g = TUNINGS[tuning].gong;
+  const s1 = 36 + (TUNINGS[tuning].base || 0);
+  const ref = s1 + (((g - s1) % 12) + 12) % 12;
+  const rel = n - ref;
+  const deg = ((rel % 12) + 12) % 12;
+  const oct = Math.floor(rel / 12);
+  return { name, cents, jp: JP[deg][0], degName: JP[deg][1], oct };
+}
+
+/* ---------- glyph drawing ---------- */
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function drawGlyph(cv, code, w, h, size, opt = {}) {
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  if (!code || !fontReady) return;
+  ctx.fillStyle = opt.color || css('--ink');
+  let fs = size;
+  ctx.font = `${fs}px JZP`;
+  let m = ctx.measureText(code);
+  const iw = m.actualBoundingBoxRight + m.actualBoundingBoxLeft;
+  const ih = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  if (iw <= 0 || ih <= 0) return;
+  const fill = opt.fill || 0.88;
+  let k = Math.min((w * fill) / iw, (h * fill) / ih);
+  if (!opt.grow) k = Math.min(1, k);
+  if (k !== 1) { fs *= k; ctx.font = `${fs}px JZP`; m = ctx.measureText(code); }
+  const inkL = -m.actualBoundingBoxLeft, inkR = m.actualBoundingBoxRight;
+  const a = m.actualBoundingBoxAscent, d = m.actualBoundingBoxDescent;
+  ctx.fillText(code, w / 2 - (inkL + inkR) / 2, h / 2 - (d - a) / 2);
+}
+
+/* ---------- qin face ---------- */
+const SVGNS = 'http://www.w3.org/2000/svg';
+const XR = 930, XL = 70, LEN = XR - XL;
+const yR = (n) => 58 + (n - 1) * 17.3;
+const yL = (n) => 80 + (n - 1) * 10.4;
+const yAt = (n, x) => yR(n) + (yL(n) - yR(n)) * (XR - x) / LEN;
+const xOfPos = (p) => XR - p * LEN;
+const huiY = (x) => 179 + (153 - 179) * (XR - x) / LEN;
+function el(name, attrs, parent) {
+  const e = document.createElementNS(SVGNS, name);
+  for (const k in attrs) {
+    const v = String(attrs[k]);
+    if (v.includes('var(')) e.style.setProperty(k, v); else e.setAttribute(k, v);
+  }
+  if (parent) parent.appendChild(e);
+  return e;
+}
+let qinMarks = null, qinGhost = null, qinStrings = [];
+function buildQin() {
+  const svg = $('qin');
+  svg.innerHTML = '';
+  const defs = el('defs', {}, svg);
+  const lg = el('linearGradient', { id: 'lq', x1: '0', y1: '0', x2: '0', y2: '1' }, defs);
+  el('stop', { offset: '0', 'stop-color': 'var(--lacquer-hi)' }, lg);
+  el('stop', { offset: '.5', 'stop-color': 'var(--lacquer)' }, lg);
+  el('stop', { offset: '1', 'stop-color': 'var(--lacquer)' }, lg);
+  const pg = el('radialGradient', { id: 'pearl', cx: '.35', cy: '.35', r: '.7' }, defs);
+  el('stop', { offset: '0', 'stop-color': '#ffffff' }, pg);
+  el('stop', { offset: '.55', 'stop-color': 'var(--pearl)' }, pg);
+  el('stop', { offset: '1', 'stop-color': '#b9c9c4' }, pg);
+  // body: wide at the head (right), narrower at the tail, with a waist near the tail
+  el('path', { d: 'M28 74 Q28 58 46 57 L196 52 Q222 58 248 52 L600 42 L948 28 Q978 27 978 52 L978 170 Q978 195 948 194 L600 180 L248 170 Q222 164 196 170 L46 165 Q28 164 28 150 Z', fill: 'url(#lq)', stroke: 'var(--lacquer)', 'stroke-width': '1' }, svg);
+  // faint snake-belly cracks (蛇腹斷)
+  const cr = el('g', { stroke: 'var(--pearl)', 'stroke-opacity': '.07', 'stroke-width': '1', fill: 'none' }, svg);
+  for (let x = 120; x < 900; x += 38 + (x % 7)) {
+    const t = 60 + ((x * 13) % 9), b = 160 - ((x * 7) % 11);
+    el('path', { d: `M${x} ${t} Q${x + 6} ${(t + b) / 2} ${x + 2} ${b}` }, cr);
+  }
+  // 岳山 and 龍齦
+  el('rect', { x: XR - 3, y: 34, width: 7, height: 156, rx: 2, fill: 'var(--pearl)', 'fill-opacity': '.28' }, svg);
+  el('rect', { x: XL - 4, y: 60, width: 6, height: 102, rx: 2, fill: 'var(--pearl)', 'fill-opacity': '.22' }, svg);
+  el('text', { x: XR, y: 18, 'text-anchor': 'middle', class: 'edge-label' }, svg).textContent = L2('岳山', 'Bridge');
+  el('text', { x: XL, y: 44, 'text-anchor': 'middle', class: 'edge-label' }, svg).textContent = L2('龍齦', 'Nut');
+  el('text', { x: 140, y: 44, 'text-anchor': 'middle', class: 'edge-label' }, svg).textContent = L2('徽外', 'Beyond hui');
+  // strings
+  qinStrings = [];
+  for (let n = 1; n <= 7; n++) {
+    const ln = el('line', { x1: XR, y1: yR(n), x2: XL, y2: yL(n), stroke: 'var(--silk)', 'stroke-width': (2.4 - (n - 1) * 0.22).toFixed(2), 'stroke-linecap': 'round' }, svg);
+    qinStrings.push(ln);
+    el('text', { x: 958, y: yR(n) + 4, 'text-anchor': 'middle', class: 'str-label' }, svg).textContent = N(n);
+  }
+  // hui inlays + labels
+  HUI.forEach((p, i) => {
+    const x = xOfPos(p), y = huiY(x);
+    const r = i === 6 ? 6.6 : (i === 5 || i === 7) ? 5.6 : (i === 0 || i === 12) ? 4 : 4.8;
+    el('circle', { cx: x, cy: y, r, fill: 'url(#pearl)' }, svg);
+    const lab = el('text', { x, y: 214, 'text-anchor': 'middle', class: 'hui-label' }, svg);
+    lab.textContent = N(i + 1);
+    if (i >= 10 && !EN()) lab.setAttribute('font-size', '10.5');
+  });
+  qinGhost = el('g', { 'pointer-events': 'none' }, svg);
+  qinMarks = el('g', { 'pointer-events': 'none' }, svg);
+  if (!svg.dataset.bound) {
+    svg.addEventListener('pointermove', onQinMove);
+    svg.addEventListener('pointerleave', () => { qinGhost.innerHTML = ''; updateReadout(); });
+    svg.addEventListener('click', onQinClick);
+    svg.dataset.bound = '1';
+  }
+}
+function svgPoint(ev) {
+  const svg = $('qin'); const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+function snapAt(x, y) {
+  if (x > XR + 4 || x < XL - 8) return null;
+  let best = 1, bd = 1e9;
+  for (let n = 1; n <= 7; n++) { const d = Math.abs(yAt(n, x) - y); if (d < bd) { bd = d; best = n; } }
+  if (bd > 22) return null;
+  const pos = Math.max(0, (XR - x) / LEN);
+  const out = { n: best };
+  if (st.mode === 'san') return out;
+  if (st.mode === 'fan') {
+    let bi = 0, bdd = 9; HUI.forEach((p, i) => { const d = Math.abs(p - pos); if (d < bdd) { bdd = d; bi = i; } });
+    out.hui = bi + 1; out.fen = 0; out.wai = false; return out;
+  }
+  if (pos <= HUI[0]) { out.hui = 1; out.fen = 0; out.wai = false; return out; }
+  if (pos >= HUI[12]) {
+    if (pos < HUI[12] + 0.025) { out.hui = 13; out.fen = 0; out.wai = false; } else { out.hui = 13; out.fen = 0; out.wai = true; }
+    return out;
+  }
+  for (let i = 0; i < 12; i++) {
+    if (pos < HUI[i + 1]) {
+      let f = Math.round((pos - HUI[i]) / (HUI[i + 1] - HUI[i]) * 10);
+      if (f >= 10) { out.hui = i + 2; out.fen = 0; } else { out.hui = i + 1; out.fen = f; }
+      if (out.hui === 13) out.fen = 0;
+      out.wai = false; return out;
+    }
+  }
+  return out;
+}
+function onQinMove(ev) {
+  const p = svgPoint(ev); const s = snapAt(p.x, p.y);
+  qinGhost.innerHTML = '';
+  if (!s) { updateReadout(); return; }
+  const ghost = Object.assign(clone(st), s.hui ? { hui: s.hui, fen: s.fen, wai: s.wai } : {}, { strings: [s.n] });
+  drawMarkers(qinGhost, ghost, true);
+  const pr = pitchesOf(ghost)[0];
+  const d = describeFreq(pr.f);
+  const where = st.mode === 'san' ? L2('散音', 'open') : posText(ghost);
+  const cents = d.cents ? (d.cents > 0 ? ' +' : ' −') + Math.abs(d.cents) + '¢' : '';
+  $('readout').innerHTML = EN() ? `<b>String ${s.n} · ${where}</b>　${d.name}${cents}　(click to select${RMAP[st.right].multi ? '; lì can take several strings' : ''})`
+    : `<b>${NUM[s.n]}弦・${where}</b>　${d.name}${cents}　（點擊選定${RMAP[st.right].multi ? '；歷可多選弦' : ''}）`;
+}
+function onQinClick(ev) {
+  const p = svgPoint(ev); const s = snapAt(p.x, p.y); if (!s) return;
+  if (s.hui) { st.hui = s.hui; st.fen = s.fen; st.wai = s.wai; }
+  setString(s.n);
+  render();
+}
+function drawMarkers(g, s, ghost) {
+  const color = 'var(--mark)';
+  const R = RMAP[s.right];
+  const strs = s.strings;
+  strs.forEach(n => {
+    if (s.mode === 'san') {
+      el('line', { x1: XR, y1: yR(n), x2: XL, y2: yL(n), stroke: color, 'stroke-width': ghost ? 2 : 3, 'stroke-opacity': ghost ? .45 : .9, 'stroke-linecap': 'round' }, g);
+      return;
+    }
+    const pos = s.mode === 'fan' ? HUI[s.hui - 1] : posOf(s.hui, s.fen, s.wai);
+    const x = xOfPos(pos), y = yAt(n, x);
+    if (!ghost) {
+      el('line', { x1: XR, y1: yR(n), x2: x, y2: y, stroke: color, 'stroke-width': 2.2, 'stroke-opacity': .5 }, g);
+    }
+    if (s.mode === 'fan') el('circle', { cx: x, cy: y, r: ghost ? 6 : 7.5, fill: 'none', stroke: color, 'stroke-width': ghost ? 1.5 : 2.4, 'stroke-opacity': ghost ? .6 : 1 }, g);
+    else el('circle', { cx: x, cy: y, r: ghost ? 5 : 6.5, fill: color, 'fill-opacity': ghost ? .5 : 1, stroke: 'var(--lacquer)', 'stroke-width': 1 }, g);
+  });
+  if (R && R.noString && !ghost) {
+    const n = strs[0]; if (!n) return;
+  }
+}
+
+/* ---------- UI build ---------- */
+function chip(label, code, onClick, title) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', 'false');
+  if (title) b.title = title;
+  const cv = document.createElement('canvas'); cv.dataset.code = code; cv.width = 34; cv.height = 30;
+  const sp = document.createElement('span'); sp.textContent = label;
+  b.append(cv, sp);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function buildChips() {
+  ['fingers', 'huiBtns', 'rights', 'strBtns', 'mods', 'marks'].forEach(id => { $(id).innerHTML = ''; });
+  const fw = $('fingers');
+  FINGERS.forEach(f => {
+    const b = chip(L2(f.name, f.en), f.id, () => { st.finger = f.id; if (st.mode === 'san') setMode('an'); render(); }, L2(f.gloss, f.gloss_en));
+    b.dataset.id = f.id; fw.appendChild(b);
+  });
+  const hb = $('huiBtns');
+  for (let i = 1; i <= 13; i++) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = N(i); b.dataset.h = i; b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', L2(`${NUM[i]}徽`, `hui ${i}`));
+    b.addEventListener('click', () => { if (st.mode === 'san') return; st.hui = i; st.wai = false; if (i === 13 || st.mode === 'fan') st.fen = 0; render(); });
+    hb.appendChild(b);
+  }
+  const wb = document.createElement('button'); wb.type = 'button'; wb.textContent = L2('外', 'out'); wb.dataset.h = 'wai'; wb.setAttribute('aria-pressed', 'false'); wb.setAttribute('aria-label', L2('十三徽外', 'beyond hui 13'));
+  wb.addEventListener('click', () => { if (st.mode !== 'an') return; st.wai = true; st.hui = 13; st.fen = 0; render(); });
+  hb.appendChild(wb);
+
+  const rw = $('rights'); let grp = '';
+  RIGHTS.forEach(r => {
+    if (r.grp !== grp) { grp = r.grp; const g = document.createElement('div'); g.className = 'grp-label'; g.textContent = L2(grp, GRP_EN[grp]); rw.appendChild(g); }
+    const b = chip(L2(r.zh, r.py), r.id, () => {
+      st.right = r.id;
+      if (!r.multi && st.strings.length > 1) st.strings = [st.strings[0]];
+      if (r.multi && st.strings.length < 2) { const a = st.strings[0] || 5; st.strings = r.max === 2 ? (a < 7 ? [a, a + 1] : [a - 1, a]) : [a, a > 1 ? a - 1 : a + 1]; }
+      if (r.multi && st.strings.length > (r.max || 3)) st.strings = st.strings.slice(-(r.max || 3));
+      if ((r.id === 'c' || r.id === 'V') && st.mode !== 'an') setMode('an');
+      render();
+    }, L2(r.gloss, r.gloss_en));
+    b.dataset.id = r.id; rw.appendChild(b);
+  });
+  const sb = $('strBtns');
+  for (let n = 1; n <= 7; n++) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = N(n); b.dataset.n = n; b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', L2(`${NUM[n]}弦`, `string ${n}`));
+    b.addEventListener('click', () => { setString(n); render(); });
+    sb.appendChild(b);
+  }
+  const mw = $('mods');
+  MODS.forEach(m => {
+    const b = chip(L2(m.zh, m.py), m.ch, () => {
+      st.mods[m.id] = !st.mods[m.id];
+      if (m.id === 'chuo' && st.mods.chuo) st.mods.zhu = false;
+      if (m.id === 'zhu' && st.mods.zhu) st.mods.chuo = false;
+      render();
+    }, L2(m.gloss, m.gloss_en));
+    b.dataset.id = m.id; mw.appendChild(b);
+  });
+  const kw = $('marks');
+  MARKS.forEach(m => {
+    const b = chip(L2(m.zh, m.py), m.pos ? m.key + '7' : m.key, () => {
+      const it = m.pos ? { t: 'mark', key: m.key, hui: st.wai ? 13 : st.hui, fen: st.wai ? 0 : st.fen } : { t: 'mark', key: m.key };
+      insertItem(it);
+    }, L2(m.gloss, m.gloss_en));
+    b.dataset.key = m.key; kw.appendChild(b);
+  });
+}
+function bindStatic() {
+  $('fen').addEventListener('input', (e) => { if (st.mode !== 'an' || st.wai || st.hui === 13) return; st.fen = +e.target.value; render(); });
+  document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); render(); }));
+  $('tuning').addEventListener('change', (e) => { tuning = e.target.value; render(); });
+  $('copyCode').addEventListener('click', () => copy(codeOf(st)));
+  $('play').addEventListener('click', () => playItems([{ t: 'note', st: clone(st) }], -1));
+  $('add').addEventListener('click', () => insertItem({ t: 'note', st: clone(st) }));
+  $('replace').addEventListener('click', () => { if (sel < 0) return; score[sel] = { t: 'note', st: clone(st) }; markEdited(); renderScore(); save(); });
+  $('playAll').addEventListener('click', () => playItems(score, 0));
+  $('stop').addEventListener('click', stopAll);
+  $('del').addEventListener('click', () => { if (sel < 0) return; score.splice(sel, 1); sel = Math.min(sel, score.length - 1); markEdited(); renderScore(); save(); });
+  let clearArm = 0;
+  $('clear').addEventListener('click', (e) => {
+    const now = Date.now();
+    if (now - clearArm < 3000) { score = []; sel = -1; markEdited(); renderScore(); save(); e.target.textContent = t('clear'); clearArm = 0; return; }
+    clearArm = now; e.target.textContent = L2('再按一次清空', 'Press again to clear');
+    setTimeout(() => { e.target.textContent = t('clear'); }, 3000);
+  });
+  $('copyAll').addEventListener('click', () => copy(score.map(itemCode).join(' ')));
+  $('copyRead').addEventListener('click', () => copy(score.map(itemReading).join('\n')));
+  $('free').addEventListener('input', onFree);
+  $('addFree').addEventListener('click', () => {
+    const toks = $('free').value.trim().split(/\s+/).filter(Boolean); if (!toks.length) return;
+    const items = toks.map(tokenToItem);
+    let at = sel >= 0 ? sel + 1 : score.length;
+    items.forEach(it => { score.splice(at, 0, it); at++; });
+    sel = at - 1;
+    markEdited(); renderScore(); render();
+    toast(items.length > 1 ? L2(`已加入 ${items.length} 字`, `Added ${items.length} characters`) : L2('已加入譜列', 'Added to the sequence'));
+  });
+  $('lZh').addEventListener('click', () => setLang('zh'));
+  $('lEn').addEventListener('click', () => setLang('en'));
+}
+function setLang(l) {
+  LANG = l; store.set('jzp-lang', l);
+  applyStatic(); buildChips(); qinBuilt = false; buildQinOnce();
+  $('scoreTag').textContent = isExample ? L2('示例，非某曲原譜', 'Example, not from any piece') : L2('我的譜列', 'My sequence');
+  onFree(); renderAll();
+}
+/* one pasted token -> a note, a 走音 mark, or a raw word the font draws as-is */
+function tokenToItem(tok) {
+  const p = parseCode(tok);
+  if (p) return { t: 'note', st: p };
+  let m = tok.match(/^(shang|xia)(\d{1,3})$/);
+  if (m) {
+    const d = m[2]; let hui, fen = 0;
+    if (d.length === 1) hui = +d;
+    else if (d.length === 2) { if (/^1[0-3]$/.test(d)) hui = +d; else { hui = +d[0]; fen = +d[1]; } }
+    else { hui = +d.slice(0, 2); fen = +d[2]; }
+    if (hui >= 1 && hui <= 13) return { t: 'mark', key: m[1], hui, fen: hui === 13 ? 0 : fen };
+  }
+  if (MKMAP[tok] && !MKMAP[tok].pos) return { t: 'mark', key: tok };
+  return { t: 'raw', code: tok };
+}
+function setMode(m) {
+  st.mode = m;
+  if (m === 'fan') { st.fen = 0; st.wai = false; }
+  if (m !== 'an' && (st.right === 'c' || st.right === 'V')) st.right = 'k';
+}
+function setString(n) {
+  const R = RMAP[st.right];
+  if (R.multi) {
+    const i = st.strings.indexOf(n);
+    if (i >= 0) { if (st.strings.length > 1) st.strings.splice(i, 1); }
+    else { st.strings.push(n); if (st.strings.length > (R.max || 3)) st.strings.shift(); }
+  } else st.strings = [n];
+}
+function onFree() {
+  const v = $('free').value.trim();
+  const toks = v.split(/\s+/).filter(Boolean);
+  if (toks.length > 1) {
+    drawGlyph($('freeGlyph'), toks[0], 56, 56, 40);
+    $('freeNote').textContent = L2(`共 ${toks.length} 個字（以空格分開），按「加入」全部排進譜列。`, `${toks.length} characters (separated by spaces); press “Add” to put them all in the sequence.`);
+    return;
+  }
+  drawGlyph($('freeGlyph'), v, 56, 56, 40);
+  const p = v ? parseCode(v) : null;
+  if (p) { st = p; render(); $('freeNote').textContent = L2('已解析為標準寫法，部件已同步。', 'Parsed as a standard code; the parts above follow it.'); }
+  else $('freeNote').textContent = v ? L2('照字型原樣排出（未同步部件）。', 'Drawn as the font draws it (the parts above are not changed).') : L2('能解析的標準寫法會同步到上面的部件；其餘照字型原樣排出。', 'Standard codes are reflected in the parts above; anything else is drawn as the font draws it.');
+}
+
+/* ---------- render ---------- */
+function setPressed(container, attr, test) {
+  container.querySelectorAll('button').forEach(b => { if (b.dataset[attr] !== undefined) b.setAttribute('aria-pressed', String(test(b.dataset[attr]))); });
+}
+function render() {
+  const R = RMAP[st.right];
+  document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === st.mode)));
+  setPressed($('fingers'), 'id', id => st.mode !== 'san' && id === st.finger);
+  $('fingers').classList.toggle('off', st.mode === 'san');
+  setPressed($('huiBtns'), 'h', h => st.mode !== 'san' && (h === 'wai' ? st.wai : (!st.wai && +h === st.hui)));
+  $('huiBtns').classList.toggle('off', st.mode === 'san');
+  const fenOff = st.mode !== 'an' || st.wai || st.hui === 13;
+  $('fenRow').classList.toggle('off', fenOff);
+  $('fen').disabled = fenOff; $('fen').value = fenOff ? 0 : st.fen;
+  $('fenOut').textContent = EN() ? `${fenOff ? 0 : st.fen}/10` : (fenOff ? '〇' : NUM[st.fen]) + '分';
+  setPressed($('rights'), 'id', id => id === st.right);
+  setPressed($('strBtns'), 'n', n => st.strings.includes(+n));
+  $('strHint').textContent = R.multi ? (R.max === 2 ? L2(`${R.zh}：選兩弦`, `${R.py}: choose two strings`) : L2('歷：可選兩至三弦，依點選先後排', 'lì: two or three strings, in the order clicked')) : R.noString ? L2('掐起不寫弦；此處所選為按住的弦', 'qiā qǐ takes no string; the one chosen here is the stopped string') : L2('一弦最粗', 'string 1 is the thickest');
+  setPressed($('mods'), 'id', id => !!st.mods[id]);
+
+  const code = codeOf(st);
+  drawGlyph($('big'), code, 240, 240, 168, { fill: 0.86 });
+  $('reading').textContent = readingOf(st);
+  $('code').textContent = code;
+
+  const gl = [];
+  if (EN()) {
+    if (st.mode === 'san') gl.push('Open string: the left hand does not stop it');
+    else if (st.mode === 'fan') gl.push(`${FMAP[st.finger].en} touches hui ${st.hui} lightly, without pressing`);
+    else gl.push(FMAP[st.finger].gloss_en);
+    MODS.forEach(m => { if (st.mods[m.id]) gl.push(`${m.py}: ${m.gloss_en}`); });
+    gl.push(`${R.py}: ${R.gloss_en}${R.note_en ? ` (${R.note_en})` : ''}`);
+  } else {
+    if (st.mode === 'san') gl.push('散音：左手不按，彈空弦');
+    else if (st.mode === 'fan') gl.push(`${FMAP[st.finger].name}輕點${NUM[st.hui]}徽，不按實`);
+    else gl.push(FMAP[st.finger].gloss);
+    MODS.forEach(m => { if (st.mods[m.id]) gl.push(`${m.zh}：${m.gloss}`); });
+    gl.push(`${R.zh}：${R.gloss}${R.note ? `（${R.note}）` : ''}`);
+  }
+  $('gloss').innerHTML = gl.map(t => `<li>${t}</li>`).join('');
+
+  const slotDefs = [
+    [L2('泛音', 'Harm.'), st.mode === 'fan' ? '泛' : ''],
+    [L2('左手', 'Left'), st.mode === 'san' ? '散' : FMAP[st.finger].zh],
+    [L2('徽位', 'Hui'), st.mode === 'san' ? '' : (st.wai ? '外' : NUM[st.hui] + (st.fen && st.mode === 'an' ? '·' + NUM[st.fen] : ''))],
+    [L2('急綽', 'Jí, chuò'), [st.mods.ji ? '急' : '', st.mods.chuo ? '綽' : ''].join('')],
+    [L2('注', 'Zhù'), st.mods.zhu ? '注' : ''],
+    [L2('右手', 'Right'), R.zh],
+    [L2('弦', 'String'), R.noString ? '' : st.strings.map(n => NUM[n]).join('')],
+  ];
+  $('slots').innerHTML = slotDefs.map(([lab, v]) => `<li class="${v ? 'on' : ''}"><div class="box">${v || ''}</div>${lab}</li>`).join('');
+
+  renderPitch();
+  renderUni();
+  qinMarks.innerHTML = '';
+  drawMarkers(qinMarks, st, false);
+  updateReadout();
+  $('replace').disabled = sel < 0;
+  save();
+}
+function jpHTML(d) {
+  const up = d.oct > 0 ? '·'.repeat(d.oct) : '';
+  const dn = d.oct < 0 ? '·'.repeat(-d.oct) : '';
+  const lab = EN() ? `Numbered notation ${d.jp}${d.oct > 0 ? ', ' + d.oct + ' octave(s) up' : d.oct < 0 ? ', ' + (-d.oct) + ' octave(s) down' : ''}` : `簡譜 ${d.jp}${d.oct > 0 ? '，高' + d.oct + '個八度' : d.oct < 0 ? '，低' + (-d.oct) + '個八度' : ''}`;
+  return `<span class="jp" aria-label="${lab}"><span class="d">${up}</span><span class="n">${d.jp}</span><span class="d">${dn}</span></span>`;
+}
+function renderPitch() {
+  const R = RMAP[st.right];
+  const rows = pitchesOf(st).map(p => {
+    const d = describeFreq(p.f);
+    let rel;
+    if (EN()) {
+      if (p.kind === 'san') rel = 'open string';
+      else if (p.kind === 'fan') rel = `harmonic ${p.harmonic} (×${p.harmonic}, ${HARM_EN[p.harmonic] || ''})`;
+      else rel = `${p.ratio.replace('/', ':')} to the open string${INTERVAL_EN[p.ratio] ? ', ' + INTERVAL_EN[p.ratio] : ''}${p.approx ? ' (beyond hui 13 taken as midway between hui 13 and the nut)' : ''}`;
+    } else {
+      if (p.kind === 'san') rel = '散音';
+      else if (p.kind === 'fan') rel = `第 ${p.harmonic} 分音（×${p.harmonic}，${HARM[p.harmonic] || ''}）`;
+      else rel = `對散音 ${p.ratio.replace('/', '∶')}${INTERVAL[p.ratio] ? ' ' + INTERVAL[p.ratio] : ''}${p.approx ? '（徽外取十三徽與龍齦之中點估算）' : ''}`;
+    }
+    const cents = d.cents === 0 ? '±0¢' : (d.cents > 0 ? '+' : '−') + Math.abs(d.cents) + '¢';
+    const lbl = EN() ? `String ${p.n}${R.noString ? ' (the stopped string, sounded by qiā qǐ)' : ''}` : `${NUM[p.n]}弦${R.noString ? '（按住的弦，掐起得音）' : ''}`;
+    const deg = d.degName ? (EN() ? DEG_EN[d.degName] || d.degName : d.degName) : '';
+    return `<div class="prow"><span class="lbl">${lbl}</span><span class="pname">${d.name}</span>${jpHTML(d)}<span class="meta"><span class="deg">${deg}</span>　${rel}<br>${EN() ? `${cents} from equal temperament · ${p.f.toFixed(1)} Hz` : `與平均律差 ${cents}・${p.f.toFixed(1)} Hz`}</span></div>`;
+  });
+  $('pitch').innerHTML = rows.join('');
+}
+function renderUni() {
+  const rows = [];
+  const R = RMAP[st.right];
+  const badge = (s) => s === 'cp' ? `<span class="st cp">${L2('現成碼位', 'Encoded')}</span>` : s === 'new' ? `<span class="st new">${L2('擬新增', 'Proposed')}</span>` : `<span class="st">${L2('摘錄未見', 'Not in excerpt')}</span>`;
+  if (st.mode === 'fan') rows.push(['泛', '—', '無現成碼位，屬擬新增字母', 'new']);
+  if (st.mode === 'san') rows.push(['散', '卄', 'U+5344', 'cp']);
+  else { const F = FMAP[st.finger]; rows.push([L2(F.name, F.en), ...F.uni]); rows.push([L2('徽位數字', 'Hui numeral'), NUM[st.hui], '一至十用現成漢字；十一至十三摘錄中屬擬新增', st.hui <= 10 ? 'cp' : 'new']); }
+  MODS.forEach(m => { if (st.mods[m.id]) rows.push([L2(m.zh, m.py + ' ' + m.zh), ...m.uni]); });
+  rows.push([L2(R.zh, R.py + ' ' + R.zh), ...R.uni]);
+  if (!R.noString) rows.push([L2('弦序數字', 'String numeral'), st.strings.map(n => NUM[n]).join(''), '現成漢字', 'cp']);
+  $('uniBody').innerHTML = rows.map(([a, b, c, s]) => `<tr><td>${a}</td><td>${b}</td><td>${uniTx(c)}　${badge(s)}</td></tr>`).join('');
+}
+function updateReadout() {
+  if (EN()) {
+    const where = st.mode === 'san' ? 'open' : st.mode === 'fan' ? `harmonic at hui ${st.hui}` : posText(st);
+    $('readout').innerHTML = `Selected: <b>${st.strings.length === 1 ? 'string ' + st.strings[0] : 'strings ' + st.strings.join(', ')} · ${where}</b>　Click the qin to choose again${RMAP[st.right].multi ? ' (click strings to add or remove)' : ''}`;
+    return;
+  }
+  const where = st.mode === 'san' ? '散音' : st.mode === 'fan' ? `泛${NUM[st.hui]}徽` : posText(st);
+  $('readout').innerHTML = `已選：<b>${st.strings.map(n => NUM[n] + '弦').join('、')}・${where}</b>　點琴面另選${RMAP[st.right].multi ? '（點弦可增減）' : ''}`;
+}
+function renderChips() {
+  document.querySelectorAll('.chip canvas').forEach(cv => {
+    let code = cv.dataset.code;
+    drawGlyph(cv, code, 34, 30, 30, { grow: true, fill: 0.86 });
+  });
+}
+
+/* ---------- score ---------- */
+function insertItem(it) {
+  if (isExample) { /* first real edit keeps the example but marks the list as the user's */ }
+  const at = sel >= 0 ? sel + 1 : score.length;
+  score.splice(at, 0, it);
+  sel = at;
+  markEdited();
+  renderScore(); render();
+  toast(L2('已加入譜列', 'Added to the sequence'));
+}
+function markEdited() { if (isExample) { isExample = false; $('scoreTag').textContent = L2('我的譜列', 'My sequence'); } }
+function renderScore() {
+  const box = $('score');
+  box.innerHTML = '';
+  if (!score.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = L2('譜列是空的。拼好一個字後按「加入譜列」。', 'The sequence is empty. Build a character and press “Add to sequence”.'); box.appendChild(p); }
+  const ink = css('--ink');
+  score.forEach((it, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'cell'; b.setAttribute('role', 'listitem');
+    b.setAttribute('aria-label', L2(`第${i + 1}字：${itemReading(it)}`, `Character ${i + 1}: ${itemReading(it)}`));
+    if (i === sel) b.setAttribute('aria-current', 'true');
+    const cv = document.createElement('canvas');
+    drawGlyph(cv, itemCode(it), 62, 72, 46, { color: ink, fill: 0.9 });
+    const ix = document.createElement('span'); ix.className = 'ix'; ix.textContent = i + 1;
+    b.append(cv, ix);
+    b.addEventListener('click', () => {
+      sel = (sel === i) ? -1 : i;
+      if (sel >= 0 && it.t === 'note') { st = clone(it.st); }
+      renderScore(); render();
+    });
+    box.appendChild(b);
+  });
+  $('del').disabled = sel < 0;
+  $('replace').disabled = sel < 0;
+  $('selInfo').textContent = sel >= 0 ? L2(`第 ${sel + 1} 字：${itemReading(score[sel])}　${itemCode(score[sel])}`, `Character ${sel + 1}: ${itemReading(score[sel])}  ${itemCode(score[sel])}`) : (score.length ? L2(`共 ${score.length} 字。`, `${score.length} characters.`) : '');
+}
+
+/* ---------- audio ---------- */
+let actx = null, master = null, voices = [], timers = [];
+function audio() {
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    actx = new AC(); master = actx.createGain(); master.gain.value = 0.55; master.connect(actx.destination);
+  }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function ksBuffer(freq) {
+  const sr = actx.sampleRate, dur = 2.6, len = Math.floor(sr * dur);
+  const N = Math.max(2, Math.round(sr / freq - 0.5));
+  const rate = freq * (N + 0.5) / sr;
+  const buf = actx.createBuffer(1, len, sr); const d = buf.getChannelData(0);
+  const ring = new Float32Array(N); let prev = 0;
+  for (let i = 0; i < N; i++) { const r = Math.random() * 2 - 1; ring[i] = 0.5 * (r + prev); prev = r; }
+  const decay = 0.9986 - Math.min(0.0045, freq / 150000);
+  let idx = 0;
+  for (let i = 0; i < len; i++) { const a = ring[idx], b = ring[(idx + 1) % N]; d[i] = a; ring[idx] = decay * 0.5 * (a + b); idx = (idx + 1) % N; }
+  for (let i = len - 3000; i < len; i++) d[i] *= (len - i) / 3000;
+  return { buf, rate };
+}
+function harmBuffer(freq) {
+  const sr = actx.sampleRate, dur = 2.2, len = Math.floor(sr * dur);
+  const buf = actx.createBuffer(1, len, sr); const d = buf.getChannelData(0);
+  const w = 2 * Math.PI * freq / sr;
+  for (let i = 0; i < len; i++) {
+    const t = i / sr; const env = Math.min(1, t / 0.004) * Math.exp(-t / 0.75);
+    d[i] = env * (Math.sin(w * i) + 0.18 * Math.sin(2 * w * i) + 0.05 * Math.sin(3 * w * i)) * 0.7;
+  }
+  return { buf, rate: 1 };
+}
+function startVoice(freq, t, kind, from) {
+  const { buf, rate } = kind === 'fan' ? harmBuffer(freq) : ksBuffer(freq);
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const g = actx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.004);
+  src.connect(g); g.connect(master);
+  const v = { src, rate, mult: 1, freq };
+  if (from) { src.playbackRate.setValueAtTime(rate * from, t); src.playbackRate.linearRampToValueAtTime(rate, t + 0.14); }
+  else src.playbackRate.setValueAtTime(rate, t);
+  src.start(t); voices.push(v);
+  return v;
+}
+function glide(v, mult, t, dur) { v.src.playbackRate.setValueAtTime(v.rate * v.mult, t); v.src.playbackRate.linearRampToValueAtTime(v.rate * mult, t + dur); v.mult = mult; }
+function vibrato(v, cents, t, dur) {
+  const n = 128, c = new Float32Array(n), base = v.rate * v.mult;
+  for (let i = 0; i < n; i++) { const ph = i / (n - 1); c[i] = base * Math.pow(2, cents * Math.sin(Math.PI * ph) * Math.sin(2 * Math.PI * ph * dur * 5) / 1200); }
+  c[n - 1] = base;
+  try { v.src.playbackRate.setValueCurveAtTime(c, t, dur); } catch (e) { /* overlapping automation: skip the vibrato */ }
+}
+function stopAll() {
+  voices.forEach(v => { try { v.src.stop(); } catch (e) { /* already stopped */ } });
+  voices = []; timers.forEach(clearTimeout); timers = [];
+  document.querySelectorAll('.cell.playing').forEach(c => c.classList.remove('playing'));
+}
+function playItems(items, startIndex) {
+  try { audio(); } catch (e) { toast(L2('此瀏覽器無法播放聲音', 'This browser cannot play sound')); return; }
+  stopAll();
+  let t = actx.currentTime + 0.06;
+  let last = null; // { v, open, mode }
+  const t0 = t;
+  items.forEach((it, i) => {
+    const at = t;
+    if (startIndex >= 0) timers.push(setTimeout(() => {
+      document.querySelectorAll('.cell.playing').forEach(c => c.classList.remove('playing'));
+      const cell = $('score').children[i]; if (cell) { cell.classList.add('playing'); }
+    }, (at - t0) * 1000 + 60));
+    if (it.t === 'note') {
+      const s = it.st, R = RMAP[s.right];
+      const ps = pitchesOf(s);
+      const from = s.mods.chuo ? Math.pow(2, -2 / 12) : s.mods.zhu ? Math.pow(2, 2 / 12) : null;
+      if (R.multi) {
+        ps.forEach((p, k) => { const v = startVoice(p.f, t + k * 0.09, p.kind, null); last = { v, open: openFreq(p.n), mode: s.mode }; });
+        t += 0.09 * ps.length + 0.55;
+      } else {
+        const p = ps[0];
+        const reps = R.sounds || 1, gap = reps === 3 ? 0.12 : 0.17;
+        for (let k = 0; k < reps; k++) { const v = startVoice(p.f, t + k * gap, p.kind, k === 0 ? from : null); last = { v, open: openFreq(p.n), mode: s.mode }; }
+        t += gap * (reps - 1) + (s.mods.ji ? 0.38 : 0.72);
+      }
+    } else if (it.t === 'mark') {
+      const v = last && last.v;
+      const canSlide = v && last.mode === 'an';
+      switch (it.key) {
+        case 'shang': case 'xia':
+          if (canSlide) { const target = last.open / posOf(it.hui, it.fen, false); glide(v, target / v.freq, t, 0.3); }
+          t += 0.62; break;
+        case 'jin': if (canSlide) glide(v, v.mult * Math.pow(2, 2 / 12), t, 0.25); t += 0.55; break;
+        case 'tui': if (canSlide) glide(v, v.mult / Math.pow(2, 2 / 12), t, 0.25); t += 0.55; break;
+        case 'fu4': if (canSlide) glide(v, 1, t, 0.25); t += 0.55; break;
+        case 'zhuang': if (canSlide) { const m0 = v.mult; glide(v, m0 * Math.pow(2, 1 / 12), t, 0.06); glide(v, m0, t + 0.08, 0.1); } t += 0.42; break;
+        case 'yin': if (canSlide) vibrato(v, 14, t, 0.75); t += 0.8; break;
+        case 'nao': if (canSlide) vibrato(v, 38, t, 0.85); t += 0.9; break;
+        case 'shaoxi': t += 0.55; break;
+        default: t += 0.35;
+      }
+    } else {
+      const p = parseCode(it.code);
+      if (p) { const ps = pitchesOf(p); const v = startVoice(ps[0].f, t, ps[0].kind, null); last = { v, open: openFreq(ps[0].n), mode: p.mode }; t += 0.72; }
+      else t += 0.3;
+    }
+  });
+  if (startIndex >= 0) timers.push(setTimeout(() => document.querySelectorAll('.cell.playing').forEach(c => c.classList.remove('playing')), (t - t0) * 1000 + 600));
+}
+
+/* ---------- misc ---------- */
+let toastTimer = 0;
+function toast(msg) { const el2 = $('toast'); el2.textContent = msg; el2.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el2.classList.remove('show'), 1500); }
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast(L2('已複製', 'Copied')); }
+  catch (e) { toast(L2('瀏覽器不允許複製，請手動選取', 'Copying was blocked; select the text by hand')); }
+}
+const KEY = 'jianzi-desk-v1';
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ st, tuning, score, isExample })); } catch (e) { /* storage unavailable */ }
+}
+function load() {
+  try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+function valid(s) { return s && s.mode && RMAP[s.right] && Array.isArray(s.strings) && s.mods; }
+function renderAll() { buildQinOnce(); renderChips(); renderScore(); render(); drawGlyph($('freeGlyph'), $('free').value.trim(), 56, 56, 40); }
+let qinBuilt = false;
+function buildQinOnce() { if (!qinBuilt) { buildQin(); qinBuilt = true; } }
+
+function start(data) {
+  const saved = (data && data.score) ? data : load();
+  if (saved && Array.isArray(saved.score)) {
+    score = saved.score.filter(it => it && (it.t !== 'note' || valid(it.st)));
+    if (valid(saved.st)) st = saved.st;
+    if (TUNINGS[saved.tuning]) tuning = saved.tuning;
+    isExample = saved.isExample !== false;
+  } else { score = clone(EXAMPLE); isExample = true; }
+  $('tuning').value = tuning;
+  applyStatic();
+  $('scoreTag').textContent = isExample ? L2('示例，非某曲原譜', 'Example, not from any piece') : L2('我的譜列', 'My sequence');
+  let incoming = null;
+  try { incoming = new URLSearchParams(location.search).get('code'); } catch (e) { /* no query */ }
+  if (incoming) {
+    incoming = incoming.trim().slice(0, 80);
+    const p = parseCode(incoming);
+    if (p) st = p;
+    $('free').value = incoming;
+    if (!p) setTimeout(() => toast(L2('這個碼不是標準寫法，已放進「直接輸入」框，可按「加入」排進譜列', 'This code is not a standard one; it is in the “Type directly” box, press “Add” to put it in the sequence')), 600);
+  }
+  buildChips();
+  bindStatic();
+  buildQinOnce();
+  render(); renderScore(); onFree();
+  const go = () => { fontReady = true; $('loading').hidden = true; renderAll(); };
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load('48px JZP', 's7k5').then(go, () => { $('loading').textContent = L2('減字字型載入失敗，請重新整理。', 'The jianzi font failed to load; please reload.'); });
+  } else go();
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  if (mq.addEventListener) mq.addEventListener('change', renderAll);
+  new MutationObserver(renderAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ st, tuning, score, isExample }));
+}
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
+else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
+})();
+</script>
+</body>
+</html>

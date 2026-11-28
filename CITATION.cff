@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this tool, please cite it as below."
+title: "減字拼字台 Jianzi Workbench"
+type: software
+authors:
+  - alias: "Skatophagos"
+version: "0.3"
+date-released: "2026-11-28"
+license: MIT
+keywords:
+  - guqin
+  - jianzipu
+  - 減字譜
+  - 碣石調幽蘭
+  - Jieshi diao Youlan
+  - music notation
+  - tablature
+references:
+  - type: software
+    title: "JianZiPu font"
+    authors:
+      - family-names: "Liang"
+        given-names: "Nancy Yi"
+    version: "3.301"
+    url: "https://jianzipufont.com"
+    license: OFL-1.1
+  - type: website
+    title: "Jieshi Diao You Lan: original text (punctuated transcription)"
+    authors:
+      - family-names: "Thompson"
+        given-names: "John"
+    url: "http://www.silkqin.com/02qnpu/01yl/ylorig.htm"
