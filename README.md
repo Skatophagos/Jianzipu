@@ -1,5 +1,7 @@
 # 減字拼字台 · Jianzi Workbench
 
+![A qin with a stopped note on string 5, and the jianzi composed for it](jianzi-notation-card.png)
+
 [中文](#中文) · [English](#english)
 
 ## 中文
